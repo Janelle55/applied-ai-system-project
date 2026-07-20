@@ -259,11 +259,11 @@ Read and complete `model_card.md`:
 
 Building this made me realize a recommender is really just data plus a formula for
 turning that data into a single number, and then sorting by it. Each song gets
-scored on a few features — genre, mood, energy, and sound — and the "prediction" is
+scored on a few features,  genre, mood, energy, and sound, and the "prediction" is
 just which songs land at the top after ranking. There's no magic and, in my
 version, no machine learning at all: I *chose* the weights (genre worth 2 points,
 mood worth 1, and so on), and those choices completely decide what gets recommended.
-That was the big lesson — the model doesn't discover what's good, it just faithfully
+That was the big lesson,  the model doesn't discover what's good, it just faithfully
 follows the priorities I encoded. When I ran different profiles, the results felt
 personalized even though it was a handful of addition rules, which showed me how
 even simple systems can *feel* intelligent.
@@ -271,7 +271,7 @@ even simple systems can *feel* intelligent.
 The unfairness part surprised me the most. Because I weighted genre highest and
 matched it by exact text, the system builds a "filter bubble": a pop fan keeps
 getting pop and never sees a great `indie pop` song one label away. My experiments
-also showed quieter biases — capitalized input like `"Pop"` silently loses points,
+also showed quieter biases,  capitalized input like `"Pop"` silently loses points,
 a missing energy value defaults to a preference the user never set, and tie-breaks
 always favor songs earlier in the file. None of these are intentional, and that's
 exactly the point: bias in real recommenders usually isn't someone being unfair on
