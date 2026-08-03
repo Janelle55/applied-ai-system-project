@@ -13,7 +13,8 @@ import sys
 import textwrap
 from pathlib import Path
 
-from recommender import STRATEGIES, DEFAULT_STRATEGY, load_songs, recommend_songs
+from recommender import STRATEGIES, DEFAULT_STRATEGY, load_songs
+from guardrails import guarded_recommend_songs
 
 # Challenge 4: use tabulate if it's installed, otherwise fall back to plain ASCII.
 try:
@@ -101,7 +102,7 @@ def _ascii_table(headers: list, rows: list) -> str:
 def show(title: str, prefs: dict, songs: list, strategy: str, k: int = 5, diversity: bool = True) -> None:
     """Score one profile and print its results as a table."""
     profile = ", ".join(f"{key}={value}" for key, value in prefs.items()) or "(none)"
-    recs = recommend_songs(prefs, songs, k=k, strategy=strategy, diversity=diversity)
+    recs = guarded_recommend_songs(prefs, songs, k=k, strategy=strategy, diversity=diversity)  # <-- changed
     print(f"\n▶ {title}")
     print(f"  mode={strategy} | diversity={'on' if diversity else 'off'} | profile: {profile}")
     print(render_table(recs))

@@ -1,0 +1,8 @@
+flowchart TD
+    A[User request<br/>profile + strategy] --> B[Guardrail: validate input<br/>clamp, reject, or pass]
+    B --> C[Recommender<br/>score, rank, diversify]
+    C --> D[Guardrail: validate output<br/>flag scores out of bounds]
+    D --> E[Formatted output<br/>printed as a table]
+
+    B -.warnings/errors.-> L[(guardrail.log)]
+    D -.warnings/errors.-> L

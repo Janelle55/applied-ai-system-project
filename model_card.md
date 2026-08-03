@@ -468,3 +468,103 @@ personal — or just introduces new biases to hunt down.
 **How this changed how I think about music apps.** I now assume every "For You"
 playlist is someone's weighting choices, not neutral magic. The choices about what
 to reward decide what I see — and just as importantly, what I never see.
+
+---
+
+## 10. Applied AI System Extension: Reliability Layer Reflection
+
+This section covers the extension I built on top of VibeMatch for the applied AI
+system project: a reliability and guardrail layer (`src/guardrails.py`) that
+validates every request before scoring and every result before it's shown, and
+logs every decision to `guardrail.log`.
+
+**How AI tools helped, and one flawed suggestion I caught.** I worked with an AI
+assistant to design and build the guardrail layer and the eval script. One
+genuinely helpful suggestion was making `guarded_recommend_songs()` the actual
+function `main.py` calls, instead of writing the guardrail as a separate script
+that ran alongside the real app. That was the difference between the reliability
+layer being a real part of the system and just being a checkbox. Every
+recommendation the app produces now actually passes through validation, not just
+the ones I remembered to test.
+
+But the first version the assistant gave me had a bug: it imported from
+`src.recommender` instead of just `recommender`, assuming a package structure my
+project doesn't actually use. My `main.py` imports flatly, since I run it directly
+with `py src/main.py`, so Python puts `src/` on the path automatically. When I ran
+it, I got `ModuleNotFoundError: No module named 'src'`, a real crash from a wrong
+assumption about how my own project was laid out. I had to catch it from the
+actual terminal error, not just trust that the code would work, and only after
+pasting the traceback back did we find and fix the mismatched import style. It was
+a good reminder that AI-suggested code has to be run and verified against your
+actual project, not accepted just because it looks reasonable.
+
+**Testing results.** The eval script (`tests/eval_recommender.py`) runs 7 cases:
+a normal request, a repeated request (checking the ranking is deterministic), an
+out-of-range energy value, a missing required field, an empty catalog, malformed
+song rows, and an unrecognized strategy name. All 7 passed. The full results are
+in `eval_results.md`, and every guardrail decision along the way is recorded in
+`guardrail.log`.
+
+**Limitations of the reliability layer.** The guardrail catches malformed or
+out-of-range *data*, but it can't catch a scoring rule that's logically wrong
+while still producing a technically valid, in-range number. That kind of bug
+would pass every check I built and still need a human reading the score reasons
+to catch. The diversity re-ranker's penalty values (-0.6 for a repeat artist, -0.3
+for a repeat genre) are also constants I chose, not values tuned against any real
+listening behavior. And right now, guardrail decisions like a clamped energy value
+are only visible in the log file, so a user running the CLI wouldn't know their
+input got silently corrected unless they went and checked `guardrail.log`
+themselves.
+
+---
+
+## 11. Could This System Be Misused?
+
+Two ways I can see this being misused, both tied to how the reliability layer
+itself works, not just the recommender:
+
+**"Testing theater."** The eval script only proves the system handles the 7 cases
+I chose to write. It would be easy, for me or anyone extending this system, to
+write an eval suite that only covers inputs already known to pass, then point to
+"7/7 tests passed" as proof of reliability without the tests actually exercising
+the system's real weak points. A reliability layer is only as honest as the cases
+it's tested against; a passing eval script can create false confidence if nobody
+checks whether the test cases were chosen fairly.
+
+**Gaming the scoring through tags, not audio.** Because genre and mood are
+plain-text labels compared with an exact match, and genre is worth the most
+points (+2.0), anyone entering data into `songs.csv` could inflate a song's
+ranking just by relabeling its genre or mood field to whatever's most rewarded
+by common user profiles, without changing anything about the actual song. In a
+real product with user-submitted metadata, this is the same mechanism behind SEO
+keyword-stuffing: the score reflects what the data claims about itself, not
+necessarily what's true.
+
+**How I'd prevent it.** For the first risk, the fix isn't more guardrail code.
+It's process: eval test cases should be reviewed by someone other than whoever
+wrote the feature, specifically looking for cases likely to fail, not just cases
+likely to pass. For the second, the system would need some form of verified or
+audited metadata (e.g., genre tags confirmed against a trusted source) rather
+than trusting whatever's in the CSV, plus rate-limiting or flagging catalogs where
+one song's metadata changes suspiciously often.
+
+---
+
+## 12. What Surprised Me While Testing Reliability
+
+Looking at `eval_results.md`, every row says "Pass," including the two that read
+"Pass (correctly rejected)." At first that framing bothered me: a test that ends
+in the system refusing to do anything still counts as a pass. But that's actually
+the point of a reliability test. Success isn't "the system produced an answer,"
+it's "the system did the right thing given the input," and sometimes the right
+thing is to refuse.
+
+The more concrete surprise came from the malformed catalog test. `guardrail.log`
+shows the request started with 6 songs, dropped 2 of them (one missing a genre,
+one with an invalid energy value), and still returned recommendations built from
+the 4 that were left. On paper that's "Pass, malformed rows dropped." But if I
+only glanced at the top line of `eval_results.md`, I would never know that a third
+of the catalog silently disappeared before scoring even ran. A passing test can
+hide exactly how much of the input got thrown out along the way, which made me
+realize a single pass/fail label isn't enough. The detail column matters as much
+as the result column, maybe more.

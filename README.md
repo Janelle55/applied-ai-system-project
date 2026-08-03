@@ -1,17 +1,31 @@
 # 🎵 Music Recommender Simulation
 
+## Base Project
+
+This project extends the Module 3 Music Recommender Simulation from CodePath
+AI110 — a content-based recommender that scores songs 0–5 against a user's
+taste profile using a weighted rule system (genre, mood, energy, acousticness).
+The original version had no input validation, no output sanity checks, and no
+way to verify the scoring logic behaved consistently — a malformed user
+profile or a bad CSV row could crash the app or silently produce a nonsense
+recommendation with no way to catch it.
+
 ## Project Summary
 
-In this project you will build and explain a small music recommender system.
+In this project I built and explained a small music recommender system, then
+extended it with a reliability and guardrail layer that sits directly in the
+request path. Every recommendation the app produces is now validated on the
+way in and the way out, with every guardrail decision logged, so the system
+fails safely and explains itself when something goes wrong instead of
+crashing or returning silently bad results.
 
-Your goal is to:
+My goals were to:
 
 - Represent songs and a user "taste profile" as data
 - Design a scoring rule that turns that data into recommendations
-- Evaluate what your system gets right and wrong
+- Evaluate what my system gets right and wrong
 - Reflect on how this mirrors real world AI recommenders
-
-Replace this paragraph with your own summary of what your version does.
+- Add guardrails and an eval script so the system can prove it's reliable, not just seem like it is
 
 ---
 
@@ -123,6 +137,49 @@ A few other biases I expect:
 
 ---
 
+## Architecture Overview
+
+Full diagram source: [`diagrams/architecture.mmd`](diagrams/architecture.mmd)
+
+A user request (taste profile + chosen strategy) first passes through an input
+guardrail, which clamps or rejects bad values before scoring ever runs. Valid
+requests reach the recommender, which scores and ranks songs exactly as
+described above. Results then pass through an output guardrail, which flags any
+score outside the theoretically possible range for that strategy — a signal of
+a scoring bug rather than a normal result. Both guardrail stages write to
+`guardrail.log`, so every clamp, rejection, or dropped row is traceable after
+the fact.
+
+```
+User request → Guardrail (input) → Recommender → Guardrail (output) → Formatted output
+                     ↓ warnings/errors                  ↓ warnings/errors
+                                    guardrail.log
+```
+
+## Design Decisions
+
+The reliability layer (`src/guardrails.py`) wraps `recommend_songs()` rather
+than sitting beside it as a separate script — `guarded_recommend_songs()` is
+the actual function `main.py` calls, so every recommendation the app produces
+passes through validation. A few trade-offs I made:
+
+- **Clamp instead of reject for out-of-range `energy`.** A slightly out-of-range
+  value is usually a UI/input mistake, not a signal the whole request is
+  untrustworthy, so the guardrail corrects it and logs a warning rather than
+  failing the request outright.
+- **Drop malformed song rows individually** instead of failing the whole
+  catalog load. One bad row in `songs.csv` shouldn't take down the entire
+  app — it gets logged and skipped.
+- **Fall back to `"balanced"` on an unrecognized strategy name** rather than
+  crashing, favoring availability over strict failure, with a warning logged
+  so the typo doesn't go unnoticed.
+- **Reject (rather than repair) missing required fields or an empty catalog.**
+  These aren't recoverable — there's no safe default for a missing
+  `genre`/`mood`, so the guardrail raises a clear `GuardrailError` instead of
+  guessing.
+
+---
+
 ## Getting Started
 
 ### Setup
@@ -133,18 +190,20 @@ A few other biases I expect:
    python -m venv .venv
    source .venv/bin/activate      # Mac or Linux
    .venv\Scripts\activate         # Windows
+   ```
 
 2. Install dependencies
 
-```bash
-pip install -r requirements.txt
-```
+   ```bash
+   pip install -r requirements.txt
+   ```
 
-3. Run the app:
+3. Run the app (every recommendation now passes through the guardrail layer):
 
-```bash
-python -m src.main
-```
+   ```bash
+   py src/main.py          # Windows
+   python src/main.py      # Mac/Linux
+   ```
 
 ### Running Tests
 
@@ -156,55 +215,18 @@ pytest
 
 You can add more tests in `tests/test_recommender.py`.
 
----
+Run the reliability evaluation (input/output guardrail battery):
 
-## Sample Recommendation Output
-
-Paste a sample of your recommender's output here as a text block so a reader can see what it produces:
-
-```
-# e.g.:
-# User profile: genre=indie, mood=chill, energy=low
-# Recommendations:
-#   1. ...
-#   2. ...
-#   3. ...
+```bash
+py -m tests.eval_recommender      # Windows
+python -m tests.eval_recommender  # Mac/Linux
 ```
 
-**Screenshot or video** *(optional)*: <!-- Insert a screenshot or demo video link here -->
+This regenerates [`eval_results.md`](eval_results.md) and writes every
+guardrail decision to `guardrail.log`.
 
 ---
 
-## Experiments You Tried
-
-Use this section to document the experiments you ran. For example:
-
-- What happened when you changed the weight on genre from 2.0 to 0.5
-- What happened when you added tempo or valence to the score
-- How did your system behave for different types of users
-
----
-
-## Limitations and Risks
-
-Summarize some limitations of your recommender.
-
-Examples:
-
-- It only works on a tiny catalog
-- It does not understand lyrics or language
-- It might over favor one genre or mood
-
-I also couldn't build a hybrid recommender. A hybrid needs collaborative
-filtering, which relies on data about many users' listening history (who played
-or liked what). My dataset only has song attributes, and there's just one made-up
-user, so there's no "crowd" behavior to learn from. Content-based filtering is the
-only method my data can actually support. Adding collaborative filtering would
-mean first generating fake user listening data, which I've noted as future work.
-
-You will go deeper on this in your model card.
-
----
 ## Sample Recommendation Output
 
 Loaded songs: 18
@@ -251,6 +273,84 @@ Loaded songs: 18
 
 ============================================================
 
+**Guardrail catching a bad input** (from `guardrail.log`, energy submitted as 4.2):
+
+```
+2026-08-02 21:04:37,046 [WARNING] energy=4.2 out of range [0,1], clamped to 1.0
+2026-08-02 21:04:37,047 [INFO] Returned 1 recommendations
+```
+
+**Guardrail rejecting an unusable request** (missing required field):
+
+```
+2026-08-02 21:04:37,047 [ERROR] Request rejected: user_prefs missing required keys: {'mood'}
+```
+
+---
+
+## Experiments You Tried
+
+I ran the "Lofi fan" profile (`genre=lofi, mood=chill, energy=0.4,
+likes_acoustic=true`) with the diversity re-ranker toggled off, then on, using
+the same catalog and strategy. With diversity off, songs are returned in
+strict score order. With diversity on, the `_apply_diversity()` penalty (-0.6
+for a repeat artist, -0.3 for a repeat genre) visibly changed which songs
+surfaced after the top pick — a second song from the same artist as an
+already-selected track dropped in the ranking once both penalties applied to
+it. This confirmed the diversity logic isn't just re-sorting by raw score;
+it's actively spreading recommendations across different artists and genres
+once one reappears.
+
+I also ran the three core profiles (High-Energy Pop, Chill Lofi, Deep Intense
+Rock) under the balanced strategy and confirmed each one's top pick matched
+its intended taste. The pop profile's top pick was a strong genre+mood match,
+while a metal song in that same run scored lowest despite having the closest
+energy match to the target — consistent with the weighting decision
+documented above, where genre outweighs even a near-perfect energy match.
+
+---
+
+## Testing Summary
+
+**7/7 reliability tests passed**, covering: a normal request, deterministic/
+repeatable output across repeated runs, an out-of-range energy value
+(clamped), a missing required field (rejected), an empty song catalog
+(rejected), malformed song rows in the catalog (dropped individually, valid
+ones still returned), and an unrecognized strategy name (falls back to the
+default). Full results table: [eval_results.md](eval_results.md).
+
+---
+
+## Limitations and Risks
+
+- **Small catalog.** 18 songs total, so results for any one profile are
+  shaped as much by what happens to exist in `songs.csv` as by the scoring
+  logic itself.
+- **No lyrics or language understanding.** Mood and genre are hand-labeled
+  tags, not derived from the audio or lyrics.
+- **Fixed diversity penalties.** The -0.6/-0.3 repeat-artist/repeat-genre
+  penalties in `_apply_diversity()` are constants I chose, not tuned against
+  any real listening data, so they may be too aggressive or too weak
+  depending on the catalog's makeup.
+- **The reliability layer doesn't catch logical scoring bugs**, only
+  out-of-range or malformed data. A change to the scoring weights that
+  produced a technically valid but wrong ranking would still pass every
+  current guardrail check.
+- **Guardrail decisions aren't surfaced to the end user.** They're only
+  visible in `guardrail.log`, so a user wouldn't know their energy value got
+  silently clamped unless they check the log themselves.
+
+I also couldn't build a hybrid recommender. A hybrid needs collaborative
+filtering, which relies on data about many users' listening history (who played
+or liked what). My dataset only has song attributes, and there's just one made-up
+user, so there's no "crowd" behavior to learn from. Content-based filtering is the
+only method my data can actually support. Adding collaborative filtering would
+mean first generating fake user listening data, which I've noted as future work.
+
+You will go deeper on this in your model card.
+
+---
+
 ## Reflection
 
 Read and complete `model_card.md`:
@@ -279,5 +379,9 @@ purpose, it's the consequences of small design and data choices adding up. It ma
 me see every "For You" feed as a set of someone's weighting decisions, which decide
 not just what I see, but what I never get the chance to see.
 
-
-
+Adding the reliability layer on top changed how I think about that formula: it's
+not enough for the math to be right in the happy-path case, the system also has to
+know what to do when the input isn't what you expected. That's a different skill
+than designing the scoring rule itself; it's closer to defensive programming, where
+you're constantly asking what's the worst thing a caller could hand me here, and
+what should happen instead of a crash.

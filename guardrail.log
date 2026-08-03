@@ -1,0 +1,41 @@
+2026-08-02 21:04:37,044 [INFO] Recommendation request: strategy=balanced, k=3, diversity=True
+2026-08-02 21:04:37,046 [INFO] Returned 3 recommendations
+2026-08-02 21:04:37,046 [INFO] Recommendation request: strategy=balanced, k=2, diversity=True
+2026-08-02 21:04:37,046 [INFO] Returned 2 recommendations
+2026-08-02 21:04:37,046 [INFO] Recommendation request: strategy=balanced, k=2, diversity=True
+2026-08-02 21:04:37,046 [INFO] Returned 2 recommendations
+2026-08-02 21:04:37,046 [INFO] Recommendation request: strategy=balanced, k=1, diversity=True
+2026-08-02 21:04:37,046 [WARNING] energy=4.2 out of range [0,1], clamped to 1.0
+2026-08-02 21:04:37,047 [INFO] Returned 1 recommendations
+2026-08-02 21:04:37,047 [INFO] Recommendation request: strategy=balanced, k=1, diversity=True
+2026-08-02 21:04:37,047 [ERROR] Request rejected: user_prefs missing required keys: {'mood'}
+2026-08-02 21:04:37,047 [INFO] Recommendation request: strategy=balanced, k=3, diversity=True
+2026-08-02 21:04:37,047 [ERROR] Request rejected: Song catalog is empty — cannot generate recommendations
+2026-08-02 21:04:37,047 [INFO] Recommendation request: strategy=balanced, k=5, diversity=True
+2026-08-02 21:04:37,047 [WARNING] Dropping song 5: missing {'genre'}
+2026-08-02 21:04:37,047 [WARNING] Dropping song 6: invalid energy=4.2
+2026-08-02 21:04:37,047 [INFO] Validated songs: kept 4, dropped 2
+2026-08-02 21:04:37,047 [INFO] Returned 4 recommendations
+2026-08-02 21:04:37,047 [INFO] Recommendation request: strategy=not_a_real_strategy, k=1, diversity=True
+2026-08-02 21:04:37,047 [WARNING] Unknown strategy 'not_a_real_strategy', falling back to 'balanced'
+2026-08-02 21:04:37,048 [INFO] Returned 1 recommendations
+2026-08-02 21:28:52,578 [INFO] Recommendation request: strategy=balanced, k=5, diversity=True
+2026-08-02 21:28:52,580 [INFO] Returned 5 recommendations
+2026-08-02 21:28:52,583 [INFO] Recommendation request: strategy=balanced, k=5, diversity=True
+2026-08-02 21:28:52,584 [INFO] Returned 5 recommendations
+2026-08-02 21:28:52,586 [INFO] Recommendation request: strategy=balanced, k=5, diversity=True
+2026-08-02 21:28:52,587 [INFO] Returned 5 recommendations
+2026-08-02 21:28:52,590 [INFO] Recommendation request: strategy=balanced, k=3, diversity=True
+2026-08-02 21:28:52,591 [INFO] Returned 3 recommendations
+2026-08-02 21:28:52,594 [INFO] Recommendation request: strategy=genre-first, k=3, diversity=True
+2026-08-02 21:28:52,595 [INFO] Returned 3 recommendations
+2026-08-02 21:28:52,597 [INFO] Recommendation request: strategy=mood-first, k=3, diversity=True
+2026-08-02 21:28:52,597 [INFO] Returned 3 recommendations
+2026-08-02 21:28:52,604 [INFO] Recommendation request: strategy=energy-focused, k=3, diversity=True
+2026-08-02 21:28:52,605 [INFO] Returned 3 recommendations
+2026-08-02 21:28:52,609 [INFO] Recommendation request: strategy=balanced, k=5, diversity=True
+2026-08-02 21:28:52,609 [INFO] Returned 5 recommendations
+2026-08-02 21:28:52,614 [INFO] Recommendation request: strategy=balanced, k=5, diversity=False
+2026-08-02 21:28:52,615 [INFO] Returned 5 recommendations
+2026-08-02 21:28:52,620 [INFO] Recommendation request: strategy=balanced, k=5, diversity=True
+2026-08-02 21:28:52,620 [INFO] Returned 5 recommendations
